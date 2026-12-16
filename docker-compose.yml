@@ -1,0 +1,59 @@
+# gRPC WAAP validation stack (self-hosted WAAP for dev/staging).
+#
+#   Browser ─HTTP─► client(BFF) ─gRPC/HTTP2─► waap ─gRPC─► server
+#   web.example.com                api-grpc hop (inspected)   origin
+#
+# All host-published ports + domains come from .env (copy .env.example -> .env).
+# Change any HOST port that collides with your other hosts.
+#
+#   docker compose up --build
+#   open http://localhost:${WEB_PORT}          (web app, BFF)
+#   open http://localhost:${WAAP_VIEWER_PORT}  (WAAP capture viewer)
+#
+# To drop in a real WAAP: replace the `waap` service with the product, keep it
+# listening on ${WAAP_LISTEN} and forwarding to server:${SERVER_PORT}.
+
+services:
+  server:
+    build:
+      context: .
+      dockerfile: services/server/Dockerfile
+    environment:
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: "${SERVER_PORT:-50052}"
+    expose:
+      - "${SERVER_PORT:-50052}"       # internal only; the WAAP is the front door
+    networks: [grpcnet]
+
+  waap:
+    build:
+      context: .
+      dockerfile: services/waap/Dockerfile
+    environment:
+      WAAP_LISTEN: "${WAAP_LISTEN:-50051}"
+      SERVER_HOST_UP: server          # upstream = server (origin) container
+      SERVER_PORT_UP: "${SERVER_PORT:-50052}"
+      WAAP_VIEWER: "${WAAP_VIEWER:-8090}"
+      WAAP_MODE: "${WAAP_MODE:-observe}"   # observe | block
+    ports:
+      - "${WAAP_VIEWER_PORT:-8090}:${WAAP_VIEWER:-8090}"   # capture viewer
+    depends_on: [server]
+    networks: [grpcnet]
+
+  client:
+    build:
+      context: .
+      dockerfile: services/client/Dockerfile
+    environment:
+      BFF_HOST: 0.0.0.0
+      BFF_PORT: "${BFF_PORT:-8000}"
+      WEB_DOMAIN: "${WEB_DOMAIN:-web.example.com}"
+      GRPC_TARGET: "waap:${WAAP_LISTEN:-50051}"   # BFF's gRPC upstream = the WAAP
+    ports:
+      - "${WEB_PORT:-8000}:${BFF_PORT:-8000}"     # web app
+    depends_on: [waap]
+    networks: [grpcnet]
+
+networks:
+  grpcnet:
+    driver: bridge

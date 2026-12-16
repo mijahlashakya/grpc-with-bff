@@ -1,0 +1,40 @@
+# Production overlay (self-hosted WAAP). Use WITH the base file:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# vs the base (dev) file:
+#   * client (BFF) is the ONLY public-facing service, on 80/443 (web.example.com).
+#   * server stays internal (no published ports) -- it is the backend origin.
+#   * waap gRPC port stays internal; its viewer binds to localhost only.
+#
+# All ports still come from .env. DNS: point WEB_DOMAIN at this host public IP.
+
+services:
+  client:
+    # Public entry point. Browsers hit https://${WEB_DOMAIN}.
+    ports: !override
+      - "80:${BFF_PORT:-8000}"
+      # - "443:8443"   # enable when TLS is terminated at the BFF/proxy
+    environment:
+      BFF_HOST: 0.0.0.0
+      BFF_PORT: "${BFF_PORT:-8000}"
+      WEB_DOMAIN: "${WEB_DOMAIN:-web.example.com}"
+      GRPC_TARGET: "waap:${WAAP_LISTEN:-50051}"
+    restart: unless-stopped
+
+  waap:
+    # Inspection between client and server. gRPC listen port NOT published.
+    ports: !override
+      - "127.0.0.1:${WAAP_VIEWER_PORT:-8090}:${WAAP_VIEWER:-8090}"   # viewer loopback-only
+    environment:
+      WAAP_LISTEN: "${WAAP_LISTEN:-50051}"
+      SERVER_HOST_UP: server
+      SERVER_PORT_UP: "${SERVER_PORT:-50052}"
+      WAAP_VIEWER: "${WAAP_VIEWER:-8090}"
+      WAAP_MODE: "${WAAP_MODE:-block}"      # enforce in prod
+    restart: unless-stopped
+
+  server:
+    # Backend origin. No published ports -- reached only via the WAAP internally.
+    expose:
+      - "${SERVER_PORT:-50052}"
+    restart: unless-stopped

@@ -1,0 +1,71 @@
+syntax = "proto3";
+
+package catalog;
+
+// One product record. Deliberately mixes every protobuf wire type so the
+// hexdump walkthrough can show varint, 64-bit, length-delimited and 32-bit
+// encodings side by side.
+message Product {
+  int32  id           = 1;   // wire type 0 (varint)
+  string sku          = 2;   // wire type 2 (length-delimited)
+  string name         = 3;   // wire type 2
+  double price        = 4;   // wire type 1 (64-bit)
+  int32  stock        = 5;   // wire type 0
+  bool   active       = 6;   // wire type 0
+  Category category   = 7;   // wire type 0 (enum encodes as varint)
+  repeated string tags = 8;  // wire type 2, repeated
+  Dimensions dims     = 9;   // wire type 2 (nested message)
+  int64  updated_at   = 10;  // wire type 0
+}
+
+message Dimensions {
+  float width_cm  = 1;  // wire type 5 (32-bit)
+  float height_cm = 2;
+  float depth_cm  = 3;
+  float weight_kg = 4;
+}
+
+enum Category {
+  CATEGORY_UNSPECIFIED = 0;
+  ELECTRONICS = 1;
+  APPAREL = 2;
+  GROCERY = 3;
+  INDUSTRIAL = 4;
+}
+
+message ListRequest {
+  int32 limit = 1;
+  Category category = 2;
+}
+
+message ListResponse {
+  repeated Product products = 1;
+  int32 total = 2;
+}
+
+message GetRequest {
+  int32 id = 1;
+}
+
+message SearchRequest {
+  string query = 1;      // user-controlled free text -- primary injection surface
+  int32  max_results = 2;
+  Category category = 3;
+}
+
+message CreateRequest {
+  string sku  = 1;       // user-controlled
+  string name = 2;       // user-controlled
+  double price = 3;
+  int32  stock = 4;
+  Category category = 5;
+  repeated string tags = 6;
+}
+
+service Catalog {
+  rpc GetProduct(GetRequest) returns (Product);
+  rpc ListProducts(ListRequest) returns (ListResponse);
+  rpc StreamProducts(ListRequest) returns (stream Product);
+  rpc SearchProducts(SearchRequest) returns (ListResponse);
+  rpc CreateProduct(CreateRequest) returns (Product);
+}

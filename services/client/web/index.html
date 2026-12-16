@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gRPC WAAP demo — browser client</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>Catalog client</h1>
+  <p>Browser &rarr; client container (BFF) &rarr; <b>WAAP</b> &rarr; server container.
+     Everything between BFF and server is gRPC/protobuf the WAAP inspects.</p>
+</header>
+
+<section class="controls">
+  <label>Browser &rarr; BFF encoding:
+    <select id="encoding">
+      <option value="json">JSON (normal)</option>
+      <option value="protobuf-bytes">protobuf bytes (browser serializes)</option>
+    </select>
+  </label>
+  <span class="note">The outbound BFF&rarr;server hop is gRPC either way.</span>
+</section>
+
+<div class="grid">
+  <div class="card">
+    <h2>Search products</h2>
+    <input id="q" placeholder="query e.g. coffee">
+    <input id="q_max" type="number" placeholder="max results" style="width:8rem">
+    <button data-rpc="search">Search</button>
+    <p class="hint">Try an injection string here (e.g. <code>' OR '1'='1</code>) and
+       watch the WAAP viewer flag it.</p>
+  </div>
+
+  <div class="card">
+    <h2>Create product</h2>
+    <input id="c_sku" placeholder="sku">
+    <input id="c_name" placeholder="name">
+    <input id="c_price" type="number" step="0.01" placeholder="price" style="width:8rem">
+    <input id="c_stock" type="number" placeholder="stock" style="width:8rem">
+    <input id="c_tags" placeholder="tags (comma separated)">
+    <button data-rpc="create">Create</button>
+  </div>
+
+  <div class="card">
+    <h2>Get / List</h2>
+    <input id="g_id" type="number" placeholder="product id e.g. 1001" style="width:10rem">
+    <button data-rpc="get">Get by id</button>
+    <input id="l_limit" type="number" placeholder="limit" style="width:8rem">
+    <button data-rpc="list">List</button>
+  </div>
+</div>
+
+<section>
+  <h2>Result</h2>
+  <div id="encinfo" class="encinfo"></div>
+  <pre id="out">(no request yet)</pre>
+</section>
+
+<footer>
+  <a href="#" id="waaplink" target="_blank">Open WAAP capture viewer &rarr;</a>
+</footer>
+
+<script src="/proto.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

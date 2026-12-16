@@ -1,0 +1,52 @@
+# Cloud-WAAP overlay (e.g. F5 Distributed Cloud). Use WITH the base file:
+#   docker compose -f docker-compose.yml -f docker-compose.cloud.yml up -d --build
+# All ports/domains come from .env. See F5-XC-WAAP.md.
+#
+# A cloud WAAP is a HOSTED reverse proxy at the provider edge -- NOT a container
+# you run. So there is no local `waap` service here.
+#
+# TWO DOMAINS, TWO HOPS -- do not conflate them:
+#
+#   Browser ─HTTPS/JSON─► ${WEB_DOMAIN}      ─gRPC/TLS─► ${GRPC_DOMAIN} ─► server
+#                         (client / BFF)                 (CLOUD WAAP edge)  (origin)
+#          hop 1: NOT gRPC                    hop 2: gRPC/protobuf/HPACK
+#
+#   * ${WEB_DOMAIN}   -> DNS points at THIS BFF container (the client server).
+#                        Browser talks plain HTTPS + JSON here. The BFF stays.
+#   * ${GRPC_DOMAIN}  -> DNS points at the CLOUD WAAP. The BFF is the gRPC CLIENT
+#                        of this hop; the WAAP's origin is `server`.
+
+services:
+  # No `waap` service: the cloud WAAP replaces it. Disable the base one.
+  waap:
+    profiles: ["disabled"]
+
+  client:
+    # The CLIENT SERVER (BFF). Public on the web domain (hop 1) AND the gRPC
+    # client toward the cloud WAAP (hop 2). It does NOT disappear when
+    # ${GRPC_DOMAIN} points at the WAAP -- only the gRPC domain does.
+    depends_on: !override []
+    ports: !override
+      - "80:${BFF_PORT:-8000}"        # ${WEB_DOMAIN} -> here (add 443 with TLS in front)
+    environment:
+      BFF_HOST: 0.0.0.0
+      BFF_PORT: "${BFF_PORT:-8000}"
+      WEB_DOMAIN: "${WEB_DOMAIN:-web.example.com}"
+      # hop 2: point the gRPC client at the CLOUD WAAP edge for the gRPC domain.
+      GRPC_TARGET: "${WAAP_ENDPOINT:?set WAAP_ENDPOINT, e.g. api-grpc.example.com:443}"
+      GRPC_TLS: "1"                   # cloud WAAP edge is TLS
+      GRPC_AUTHORITY: "${WAAP_AUTHORITY:-}"
+    restart: unless-stopped
+
+  server:
+    # The ORIGIN the cloud WAAP forwards to (behind ${GRPC_DOMAIN}). Reached ONLY
+    # by the cloud WAAP.
+    #   * public-origin model : publish + firewall to the WAAP egress ranges
+    #   * private-origin model: use the WAAP connector/tunnel; then DELETE the
+    #                           published port below (no public exposure at all).
+    ports: !override
+      - "${SERVER_GRPC_PORT:-50052}:${SERVER_PORT:-50052}"
+    environment:
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: "${SERVER_PORT:-50052}"
+    restart: unless-stopped

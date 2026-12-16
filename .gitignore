@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+*.zip
+*.p12
+*.pem
+*.key
+venv/
+*.csv
+*.log
